@@ -2,12 +2,10 @@
 #include <string>
 #include <vector>
 
-using namespace std;
-
 struct Achievement
 {
-    string name;
-    string description;
+    std::string name;
+    std::string description;
     bool unlocked = false;
 };
 
@@ -16,31 +14,31 @@ class Game
 private:
     int id;
     unsigned int appId;
-    string title;
-    string genre;
-    string platform;
-    string status;
+    std::string title;
+    std::string genre;
+    std::string platform;
+    std::string status;
     int rating;
     bool installed;
-    vector<Achievement> achievements;
+    std::vector<Achievement> achievements;
 
 public:
     Game();
-    Game(int gameId, unsigned int steamAppId, const string& gameTitle);
+    Game(int gameId, unsigned int steamAppId, const std::string& gameTitle);
     int getId() const;
     unsigned int getAppId() const;
-    string getTitle() const;
-    string getGenre() const;
-    string getPlatform() const;
-    string getStatus() const;
+    std::string getTitle() const;
+    std::string getGenre() const;
+    std::string getPlatform() const;
+    std::string getStatus() const;
     int getRating() const;
     bool isInstalled() const;
-    vector<Achievement> getAchievements() const;
-    void setTitle(const string& value);
-    void setGenre(const string& value);
-    void setPlatform(const string& value);
-    void setStatus(const string& value);
+    std::vector<Achievement> getAchievements() const;
+    void setTitle(const std::string& value);
+    void setGenre(const std::string& value);
+    void setPlatform(const std::string& value);
+    void setStatus(const std::string& value);
     void setRating(int value);
     void setInstalled(bool value);
-    void setAchievements(const vector<Achievement>& value);
+    void setAchievements(const std::vector<Achievement>& value);
 };

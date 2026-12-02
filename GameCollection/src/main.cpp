@@ -1,12 +1,17 @@
 #include <windows.h>
-#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "BinaryStorage.h"
 #include "Collection.h"
+#include "CollectionOperations.h"
+#include "GameFormatting.h"
 #include "SteamClient.h"
+#include "SteamHttp.h"
+#include "SteamOpenId.h"
+#include "SteamOpenIdLocal.h"
 
 using namespace std;
 
@@ -40,26 +45,6 @@ static int readNumber(const string& prompt, int minimum, int maximum)
     }
 }
 
-static void printGame(const Game& game)
-{
-    cout << "\nID: " << game.getId()
-        << " | Назва: " << game.getTitle()
-        << " | Жанр: " << game.getGenre()
-        << " | Платформа: " << game.getPlatform()
-        << " | Статус: " << game.getStatus()
-        << " | Оцінка: " << game.getRating() << "/10";
-
-    if (game.getAppId() != 0)
-    {
-        cout << " | Steam AppID: " << game.getAppId();
-    }
-
-    cout << "\nДосягнень: " << game.getAchievements().size() << "\n";
-    cout << "Встановлення: "
-        << (game.isInstalled() ? "встановлено" : "не встановлено")
-        << "\n";
-}
-
 static void addGame(Collection& collection)
 {
     string title = readLine("Назва гри: ");
@@ -89,27 +74,23 @@ static void showGames(const Collection& collection)
 
     for (const Game& game : collection.getGames())
     {
-        printGame(game);
+        cout << formatGame(game);
     }
 }
 
 static void searchGame(const Collection& collection)
 {
-    string name = readLine("Частина назви: ");
-    bool found = false;
-
-    for (const Game& game : collection.getGames())
-    {
-        if (game.getTitle().find(name) != string::npos)
-        {
-            printGame(game);
-            found = true;
-        }
-    }
-
-    if (!found)
+    string partOfTitle = readLine("Частина назви: ");
+    vector<Game> foundGames = findGamesByTitle(collection, partOfTitle);
+    if (foundGames.empty())
     {
         cout << "Ігор не знайдено.\n";
+        return;
+    }
+
+    for (const Game& game : foundGames)
+    {
+        cout << formatGame(game);
     }
 }
 
@@ -185,89 +166,37 @@ static void deleteGame(Collection& collection)
 
 static void sortGames(Collection& collection)
 {
-    sort(
-        collection.getGames().begin(),
-        collection.getGames().end(),
-        [](const Game& first, const Game& second)
-        {
-            return first.getTitle() < second.getTitle();
-        });
-
+    sortGamesByTitle(collection);
     cout << "Колекцію відсортовано за назвою.\n";
-}
-
-static bool matchesFilter(
-    const Game& game,
-    const string& genre,
-    const string& platform,
-    const string& status,
-    int minimumRating,
-    int maximumRating,
-    int installFilter)
-{
-    bool matchesGenre = genre.empty() || game.getGenre() == genre;
-    bool matchesPlatform = platform.empty() || game.getPlatform() == platform;
-    bool matchesStatus = status.empty() || game.getStatus() == status;
-    bool matchesRating =
-        game.getRating() >= minimumRating && game.getRating() <= maximumRating;
-
-    bool matchesInstallStatus = false;
-    switch (installFilter)
-    {
-    case 0:
-        matchesInstallStatus = true;
-        break;
-    case 1:
-        matchesInstallStatus = game.isInstalled();
-        break;
-    case 2:
-        matchesInstallStatus = !game.isInstalled();
-        break;
-    }
-
-    return matchesGenre &&
-        matchesPlatform &&
-        matchesStatus &&
-        matchesRating &&
-        matchesInstallStatus;
 }
 
 static void filterGames(const Collection& collection)
 {
-    string genre = readLine("Жанр для фільтра: ");
-    string platform = readLine("Платформа для фільтра: ");
-    string status = readLine("Статус для фільтра: ");
+    GameFilter filter;
+    filter.genre = readLine("Жанр для фільтра: ");
+    filter.platform = readLine("Платформа для фільтра: ");
+    filter.status = readLine("Статус для фільтра: ");
 
-    int minimumRating = readNumber("Мінімальна оцінка (0-10): ", 0, 10);
-    int maximumRating = readNumber(
+    filter.minimumRating = readNumber("Мінімальна оцінка (0-10): ", 0, 10);
+    filter.maximumRating = readNumber(
         "Максимальна оцінка (0-10): ",
-        minimumRating,
+        filter.minimumRating,
         10);
-    int installFilter = readNumber(
+    filter.installStatus = readNumber(
         "Встановлення: 0 — будь-яке, 1 — встановлено, 2 — не встановлено: ",
         0,
         2);
 
-    int shown = 0;
-    for (const Game& game : collection.getGames())
-    {
-        if (matchesFilter(
-            game,
-            genre,
-            platform,
-            status,
-            minimumRating,
-            maximumRating,
-            installFilter))
-        {
-            printGame(game);
-            ++shown;
-        }
-    }
-
-    if (shown == 0)
+    vector<Game> matchingGames = findGamesMatchingFilter(collection, filter);
+    if (matchingGames.empty())
     {
         cout << "За фільтром ігор немає.\n";
+        return;
+    }
+
+    for (const Game& game : matchingGames)
+    {
+        cout << formatGame(game);
     }
 }
 
@@ -281,53 +210,27 @@ static void launchGame(Collection& collection, SteamClient& steam)
         return;
     }
 
-    if (steam.launchInstalledGame(*game))
+    string message;
+    if (steam.launchInstalledGame(*game, message))
     {
         cout << "Команду запуску передано Steam.\n";
     }
     else
     {
-        cout << steam.getError() << "\n";
+        cout << message << "\n";
     }
 }
 
 static void showStatistics(const Collection& collection)
 {
-    int ratedGames = 0;
-    int ratingSum = 0;
-    int completedGames = 0;
-    int unlockedAchievements = 0;
+    CollectionStatistics statistics = calculateStatistics(collection);
+    cout << "Ігор: " << statistics.totalGames
+        << ", пройдено: " << statistics.completedGames
+        << ", розблоковано досягнень: " << statistics.unlockedAchievements;
 
-    for (const Game& game : collection.getGames())
+    if (statistics.hasRatedGames)
     {
-        if (game.getRating() > 0)
-        {
-            ++ratedGames;
-            ratingSum += game.getRating();
-        }
-
-        if (game.getStatus() == "Пройдено")
-        {
-            ++completedGames;
-        }
-
-        for (const Achievement& achievement : game.getAchievements())
-        {
-            if (achievement.unlocked)
-            {
-                ++unlockedAchievements;
-            }
-        }
-    }
-
-    cout << "Ігор: " << collection.getGames().size()
-        << ", пройдено: " << completedGames
-        << ", розблоковано досягнень: " << unlockedAchievements;
-
-    if (ratedGames > 0)
-    {
-        double averageRating = ratingSum / static_cast<double>(ratedGames);
-        cout << ", середня оцінка: " << averageRating;
+        cout << ", середня оцінка: " << statistics.averageRating;
     }
 
     cout << "\n";
@@ -336,9 +239,10 @@ static void showStatistics(const Collection& collection)
 static void connectSteamById(SteamClient& steam, Collection& collection)
 {
     string input = readLine("Введіть 64-бітний SteamID або посилання на профіль: ");
-    if (!steam.connectBySteamId(input, collection))
+    string message;
+    if (!steam.connectBySteamId(input, collection, message))
     {
-        cout << steam.getError() << "\n";
+        cout << message << "\n";
         return;
     }
 
@@ -348,32 +252,58 @@ static void connectSteamById(SteamClient& steam, Collection& collection)
         cout << " (" << collection.getSteamName() << ")";
     }
 
-    cout << "\n" << steam.getError() << "\n";
+    if (!message.empty())
+    {
+        cout << "\n" << message << "\n";
+    }
 }
 
 static void connectSteamWithOpenId(SteamClient& steam, Collection& collection)
 {
-    if (steam.connectWithOpenId(collection))
+    string message;
+    string loginUrl;
+    if (!SteamOpenId::createLoginUrl(
+        SteamOpenIdLocal::getCallbackUrl(),
+        loginUrl,
+        message))
     {
-        cout << "Профіль Steam підключено: " << collection.getSteamId() << "\n";
-        cout << steam.getError() << "\n";
+        cout << message << "\n";
+        return;
     }
-    else
+
+    cout << "Підтвердіть вхід Steam у браузері. Очікується відповідь...\n";
+    string callbackQuery;
+    if (!SteamOpenIdLocal::openBrowserAndWait(loginUrl, callbackQuery, message))
     {
-        cout << steam.getError() << "\n";
+        cout << message << "\n";
+        return;
+    }
+
+    if (!steam.connectWithOpenId(callbackQuery, collection, message))
+    {
+        cout << message << "\n";
+        return;
+    }
+
+    cout << "Профіль Steam підключено: " << collection.getSteamId() << "\n";
+    if (!message.empty())
+    {
+        cout << message << "\n";
     }
 }
 
 static void importSteamLibrary(SteamClient& steam, Collection& collection)
 {
-    steam.importLibrary(collection);
-    cout << steam.getError() << "\n";
+    string message;
+    steam.importLibrary(collection, message);
+    cout << message << "\n";
 }
 
 static void scanSteamLibraries(SteamClient& steam, Collection& collection)
 {
-    int count = steam.scanInstalledGames(collection);
-    cout << steam.getError() << "\n";
+    string message;
+    int count = steam.scanInstalledGames(collection, message);
+    cout << message << "\n";
 
     if (count >= 0)
     {
@@ -417,6 +347,13 @@ int main()
 {
     SetConsoleCP(65001);
     SetConsoleOutputCP(65001);
+
+    string networkMessage;
+    if (!SteamHttp::initialize(networkMessage))
+    {
+        cout << networkMessage << "\n";
+        return 1;
+    }
 
     Collection collection;
     const string dataFile = "data/collection.dat";
@@ -491,5 +428,6 @@ int main()
         }
     }
 
+    SteamHttp::cleanup();
     return 0;
 }

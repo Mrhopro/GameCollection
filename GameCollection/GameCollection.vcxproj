@@ -56,12 +56,24 @@
     <ClCompile Include="src\Collection.cpp" />
     <ClCompile Include="src\BinaryStorage.cpp" />
     <ClCompile Include="src\SteamClient.cpp" />
+    <ClCompile Include="src\SteamHttp.cpp" />
+    <ClCompile Include="src\SteamOpenId.cpp" />
+    <ClCompile Include="src\SteamOpenIdLocal.cpp" />
+    <ClCompile Include="src\SteamLibrary.cpp" />
+    <ClCompile Include="src\SteamLocalGames.cpp" />
+    <ClCompile Include="src\CollectionOperations.cpp" />
+    <ClCompile Include="src\GameFormatting.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\Game.h" />
     <ClInclude Include="include\Collection.h" />
     <ClInclude Include="include\BinaryStorage.h" />
     <ClInclude Include="include\SteamClient.h" />
+    <ClInclude Include="include\SteamHttp.h" />
+    <ClInclude Include="include\SteamOpenId.h" />
+    <ClInclude Include="include\SteamOpenIdLocal.h" />
+    <ClInclude Include="include\CollectionOperations.h" />
+    <ClInclude Include="include\GameFormatting.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dependencies\curl-msvc\lib\libcurl-x64.dll" />
