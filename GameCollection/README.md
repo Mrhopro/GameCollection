@@ -16,11 +16,10 @@
 
 ## Структура
 
-- src/main.cpp — одне головне меню та виклики простих функцій.
+- src/main.cpp — консольне меню, введення/виведення та показ запису гри.
 - src/Game.cpp і include/Game.h — запис гри та її досягнення.
 - src/Collection.cpp і include/Collection.h — список ігор, додавання, вилучення та пошук.
 - src/CollectionOperations.cpp і include/CollectionOperations.h — пошук, сортування, фільтрація та підрахунок статистики без консольного введення/виведення.
-- src/GameFormatting.cpp і include/GameFormatting.h — перетворення полів гри на текст для показу; функція повертає рядок, а виведення виконує main.cpp.
 - src/SteamClient.cpp і include/SteamClient.h — підключення профілю Steam та основна логіка клієнта.
 - src/SteamHttp.cpp і include/SteamHttp.h — спільні HTTP GET/POST-запити та кодування параметрів.
 - src/SteamOpenId.cpp і include/SteamOpenId.h — формування, розбір і перевірка OpenID-відповіді.
@@ -28,7 +27,7 @@
 - src/SteamLibrary.cpp — імпорт ігор, жанрів і досягнень.
 - src/SteamLocalGames.cpp — пошук установлених ігор та запуск через Steam.
 - src/BinaryStorage.cpp і include/BinaryStorage.h — читання та запис бінарних даних.
-- data/collection.dat — файл колекції, створюється під час першого збереження.
+- data/collection.dat — бінарний файл колекції у папці `data` поруч із програмою; створюється під час першого збереження.
 
 ## Залежності та збирання
 

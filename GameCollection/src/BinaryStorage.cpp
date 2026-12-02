@@ -14,8 +14,8 @@ namespace
 
 static bool writeString(ofstream& file, const string& value)
 {
-	uint32_t length = static_cast<uint32_t>(value.size()); // size_t to uint32_t 
-    file.write(reinterpret_cast<const char*>(&length), sizeof(length)); // uint32_t like mass char
+    uint32_t length = static_cast<uint32_t>(value.size());
+    file.write(reinterpret_cast<const char*>(&length), sizeof(length));
 
     if (length > 0)
     {

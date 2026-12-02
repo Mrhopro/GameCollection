@@ -62,7 +62,6 @@
     <ClCompile Include="src\SteamLibrary.cpp" />
     <ClCompile Include="src\SteamLocalGames.cpp" />
     <ClCompile Include="src\CollectionOperations.cpp" />
-    <ClCompile Include="src\GameFormatting.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\Game.h" />
@@ -73,7 +72,6 @@
     <ClInclude Include="include\SteamOpenId.h" />
     <ClInclude Include="include\SteamOpenIdLocal.h" />
     <ClInclude Include="include\CollectionOperations.h" />
-    <ClInclude Include="include\GameFormatting.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dependencies\curl-msvc\lib\libcurl-x64.dll" />

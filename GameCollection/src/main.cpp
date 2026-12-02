@@ -9,13 +9,35 @@
 #include "BinaryStorage.h"
 #include "Collection.h"
 #include "CollectionOperations.h"
-#include "GameFormatting.h"
 #include "SteamClient.h"
 #include "SteamHttp.h"
 #include "SteamOpenId.h"
 #include "SteamOpenIdLocal.h"
 
 using namespace std;
+
+static string formatGame(const Game& game)
+{
+    ostringstream output;
+    output << "\nID: " << game.getId()
+        << " | Назва: " << game.getTitle()
+        << " | Жанр: " << game.getGenre()
+        << " | Платформа: " << game.getPlatform()
+        << " | Статус: " << game.getStatus()
+        << " | Оцінка: " << game.getRating() << "/10";
+
+    if (game.getAppId() != 0)
+    {
+        output << " | Steam AppID: " << game.getAppId();
+    }
+
+    output << "\nДосягнень: " << game.getAchievements().size() << "\n";
+    output << "Встановлення: "
+        << (game.isInstalled() ? "встановлено" : "не встановлено")
+        << "\n";
+
+    return output.str();
+}
 
 static string readLine(const string& prompt)
 {
@@ -450,10 +472,7 @@ int main()
                 saveCollection(dataFile, collection);
                 break;
             case 0:
-                if (!BinaryStorage::save(dataFile, collection))
-                {
-                    cout << "Не вдалося зберегти колекцію.\n";
-                }
+                saveCollection(dataFile, collection);
                 running = false;
                 break;
             }
