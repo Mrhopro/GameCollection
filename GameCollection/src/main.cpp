@@ -1,6 +1,8 @@
 #include <windows.h>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -20,7 +22,10 @@ static string readLine(const string& prompt)
     cout << prompt;
 
     string value;
-    getline(cin, value);
+    if (!getline(cin, value))
+    {
+        throw runtime_error("Введення завершено.");
+    }
     return value;
 }
 
@@ -34,7 +39,7 @@ static int readNumber(const string& prompt, int minimum, int maximum)
         char extraCharacter = '\0';
 
         if (inputStream >> value &&
-			!(inputStream >> extraCharacter) &&
+            !(inputStream >> extraCharacter) &&
             value >= minimum &&
             value <= maximum)
         {
@@ -279,7 +284,11 @@ static void connectSteamWithOpenId(SteamClient& steam, Collection& collection)
         return;
     }
 
-    if (!steam.connectWithOpenId(callbackQuery, collection, message))
+    if (!steam.connectWithOpenId(
+            callbackQuery,
+            SteamOpenIdLocal::getCallbackUrl(),
+            collection,
+            message))
     {
         cout << message << "\n";
         return;
@@ -331,7 +340,7 @@ static void showMenu()
         << "0. Вихід\n";
 }
 
-static bool saveCollection(const string& fileName, const Collection& collection)
+static bool saveCollection(const filesystem::path& fileName, const Collection& collection)
 {
     if (BinaryStorage::save(fileName, collection))
     {
@@ -356,75 +365,106 @@ int main()
     }
 
     Collection collection;
-    const string dataFile = "data/collection.dat";
-    CreateDirectoryA("data", nullptr);
-
-    if (GetFileAttributesA(dataFile.c_str()) != INVALID_FILE_ATTRIBUTES &&
-        !BinaryStorage::load(dataFile, collection))
+    wchar_t executablePath[MAX_PATH] = {};
+    DWORD pathLength = GetModuleFileNameW(nullptr, executablePath, MAX_PATH);
+    if (pathLength == 0 || pathLength >= MAX_PATH)
     {
-        cout << "Файл даних пошкоджений або має невідомий формат; "
-            << "починаємо з порожньої колекції.\n";
+        cout << "Не вдалося визначити папку програми.\n";
+        SteamHttp::cleanup();
+        return 1;
+    }
+
+    filesystem::path dataFile = filesystem::path(executablePath).parent_path() /
+        L"data" / L"collection.dat";
+    error_code directoryError;
+    filesystem::create_directories(dataFile.parent_path(), directoryError);
+    if (directoryError)
+    {
+        cout << "Не вдалося створити папку для бінарних даних.\n";
+        SteamHttp::cleanup();
+        return 1;
+    }
+
+    error_code fileError;
+    bool dataFileExists = filesystem::exists(dataFile, fileError);
+    if (fileError || (dataFileExists && !BinaryStorage::load(dataFile, collection)))
+    {
+        cout << "Не вдалося прочитати файл даних. Колекцію не змінено; "
+            << "перевірте файл " << dataFile.string() << ".\n";
+        SteamHttp::cleanup();
+        return 1;
     }
 
     SteamClient steam;
     bool running = true;
 
-    while (running)
+    try
     {
-        showMenu();
-        int choice = readNumber("Ваш вибір: ", 0, 14);
-
-        switch (choice)
+        while (running)
         {
-        case 1:
-            addGame(collection);
-            break;
-        case 2:
-            showGames(collection);
-            break;
-        case 3:
-            searchGame(collection);
-            break;
-        case 4:
-            editGame(collection);
-            break;
-        case 5:
-            deleteGame(collection);
-            break;
-        case 6:
-            sortGames(collection);
-            break;
-        case 7:
-            filterGames(collection);
-            break;
-        case 8:
-            showStatistics(collection);
-            break;
-        case 9:
-            connectSteamById(steam, collection);
-            break;
-        case 10:
-            connectSteamWithOpenId(steam, collection);
-            break;
-        case 11:
-            importSteamLibrary(steam, collection);
-            break;
-        case 12:
-            scanSteamLibraries(steam, collection);
-            break;
-        case 13:
-            launchGame(collection, steam);
-            break;
-        case 14:
-            saveCollection(dataFile, collection);
-            break;
-        case 0:
-            if (!BinaryStorage::save(dataFile, collection))
+            showMenu();
+            int choice = readNumber("Ваш вибір: ", 0, 14);
+
+            switch (choice)
             {
-                cout << "Не вдалося зберегти колекцію.\n";
+            case 1:
+                addGame(collection);
+                break;
+            case 2:
+                showGames(collection);
+                break;
+            case 3:
+                searchGame(collection);
+                break;
+            case 4:
+                editGame(collection);
+                break;
+            case 5:
+                deleteGame(collection);
+                break;
+            case 6:
+                sortGames(collection);
+                break;
+            case 7:
+                filterGames(collection);
+                break;
+            case 8:
+                showStatistics(collection);
+                break;
+            case 9:
+                connectSteamById(steam, collection);
+                break;
+            case 10:
+                connectSteamWithOpenId(steam, collection);
+                break;
+            case 11:
+                importSteamLibrary(steam, collection);
+                break;
+            case 12:
+                scanSteamLibraries(steam, collection);
+                break;
+            case 13:
+                launchGame(collection, steam);
+                break;
+            case 14:
+                saveCollection(dataFile, collection);
+                break;
+            case 0:
+                if (!BinaryStorage::save(dataFile, collection))
+                {
+                    cout << "Не вдалося зберегти колекцію.\n";
+                }
+                running = false;
+                break;
             }
-            running = false;
-            break;
+        }
+    }
+    catch (const runtime_error& error)
+    {
+        cout << "\n" << error.what() << " Зберігаю колекцію.\n";
+        if (!BinaryStorage::save(dataFile, collection))
+        {
+            cout << "Не вдалося зберегти колекцію.\n";
         }
     }
 

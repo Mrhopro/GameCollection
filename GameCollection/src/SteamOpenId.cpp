@@ -92,6 +92,7 @@ namespace SteamOpenId
 
     bool parseResponse(
         const string& query,
+        const string& expectedCallbackUrl,
         string& steamId,
         string& postData,
         string& message)
@@ -126,8 +127,47 @@ namespace SteamOpenId
             }
         }
 
-        const string steamIdPrefix = "http://steamcommunity.com/openid/id/";
-        if (values[2].find(steamIdPrefix) != 0)
+        const string openIdNamespace = "http://specs.openid.net/auth/2.0";
+        const bool isSteamEndpoint =
+            values[1] == "https://steamcommunity.com/openid/login" ||
+            values[1] == "https://steamcommunity.com/openid/";
+        if (values[0] != openIdNamespace ||
+            !isSteamEndpoint ||
+            values[4] != expectedCallbackUrl ||
+            findParameter(query, "openid.mode") != "id_res" ||
+            values[3] != values[2])
+        {
+            message = "Відповідь OpenID не відповідає очікуваному входу Steam.";
+            return false;
+        }
+
+        string signedFields = ":" + values[7] + ":";
+        const string requiredFields[] =
+        {
+            "op_endpoint", "claimed_id", "identity", "return_to",
+            "response_nonce", "assoc_handle"
+        };
+        for (const string& field : requiredFields)
+        {
+            if (signedFields.find(":" + field + ":") == string::npos)
+            {
+                message = "Підпис Steam не містить обов'язкових полів OpenID.";
+                return false;
+            }
+        }
+
+        const string httpSteamIdPrefix = "http://steamcommunity.com/openid/id/";
+        const string httpsSteamIdPrefix = "https://steamcommunity.com/openid/id/";
+        string steamIdPrefix;
+        if (values[2].find(httpSteamIdPrefix) == 0)
+        {
+            steamIdPrefix = httpSteamIdPrefix;
+        }
+        else if (values[2].find(httpsSteamIdPrefix) == 0)
+        {
+            steamIdPrefix = httpsSteamIdPrefix;
+        }
+        else
         {
             message = "Steam повернув неправильний ідентифікатор профілю.";
             return false;

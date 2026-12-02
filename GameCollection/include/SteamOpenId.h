@@ -10,6 +10,7 @@ namespace SteamOpenId
         std::string& message);
     bool parseResponse(
         const std::string& query,
+        const std::string& expectedCallbackUrl,
         std::string& steamId,
         std::string& postData,
         std::string& message);

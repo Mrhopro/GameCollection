@@ -3,6 +3,8 @@
 #include <shellapi.h>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <system_error>
 #include <string>
 #include <vector>
 
@@ -13,6 +15,27 @@ using namespace std;
 
 namespace
 {
+    void addLibraryIfNew(
+        vector<filesystem::path>& libraries,
+        const filesystem::path& candidate)
+    {
+        for (const filesystem::path& existing : libraries)
+        {
+            error_code error;
+            if (filesystem::equivalent(existing, candidate, error) && !error)
+            {
+                return;
+            }
+
+            if (existing.lexically_normal() == candidate.lexically_normal())
+            {
+                return;
+            }
+        }
+
+        libraries.push_back(candidate);
+    }
+
     vector<string> readQuotedValues(const string& line)
     {
         vector<string> values;
@@ -119,7 +142,7 @@ int SteamClient::scanInstalledGames(
     string& message)
 {
     message.clear();
-    vector<string> libraries;
+    vector<filesystem::path> libraries;
 
     char steamPath[MAX_PATH] = {};
     DWORD pathSize = sizeof(steamPath);
@@ -132,7 +155,7 @@ int SteamClient::scanInstalledGames(
             steamPath,
             &pathSize) == ERROR_SUCCESS)
     {
-        libraries.push_back(steamPath);
+        addLibraryIfNew(libraries, filesystem::u8path(steamPath));
     }
 
     if (libraries.empty())
@@ -148,7 +171,7 @@ int SteamClient::scanInstalledGames(
             string defaultPath = string(programFiles) + "\\Steam";
             if (filesystem::exists(filesystem::u8path(defaultPath)))
             {
-                libraries.push_back(defaultPath);
+                addLibraryIfNew(libraries, filesystem::u8path(defaultPath));
             }
         }
     }
@@ -159,7 +182,7 @@ int SteamClient::scanInstalledGames(
         return -1;
     }
 
-    string foldersFile = libraries[0] + "\\steamapps\\libraryfolders.vdf";
+    filesystem::path foldersFile = libraries[0] / "steamapps" / "libraryfolders.vdf";
     ifstream folders(foldersFile);
     if (folders)
     {
@@ -179,7 +202,7 @@ int SteamClient::scanInstalledGames(
                 if (values[1].find(":\\") != string::npos ||
                     values[1].find("\\\\") == 0)
                 {
-                    libraries.push_back(values[1]);
+                    addLibraryIfNew(libraries, filesystem::u8path(values[1]));
                 }
             }
         }
@@ -196,10 +219,10 @@ int SteamClient::scanInstalledGames(
 
     try
     {
-        for (const string& library : libraries)
+        set<unsigned int> foundAppIds;
+        for (const filesystem::path& library : libraries)
         {
-            filesystem::path steamApps =
-                filesystem::u8path(library) / "steamapps";
+            filesystem::path steamApps = library / "steamapps";
             if (!filesystem::exists(steamApps))
             {
                 continue;
@@ -244,7 +267,10 @@ int SteamClient::scanInstalledGames(
                     continue;
                 }
 
-                installedGames.push_back({ appId, name });
+                if (foundAppIds.insert(appId).second)
+                {
+                    installedGames.push_back({ appId, name });
+                }
             }
         }
     }

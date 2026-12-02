@@ -1,6 +1,8 @@
 #include "BinaryStorage.h"
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
+#include <windows.h>
 
 using namespace std;
 
@@ -42,9 +44,12 @@ static bool readString(ifstream& file, string& value)
     return static_cast<bool>(file);
 }
 
-bool BinaryStorage::save(const string& fileName, const Collection& collection)
+bool BinaryStorage::save(const filesystem::path& fileName, const Collection& collection)
 {
-    ofstream file(fileName, ios::binary | ios::trunc);
+    filesystem::path temporaryFile = fileName;
+    temporaryFile += L".tmp";
+
+    ofstream file(temporaryFile, ios::binary | ios::trunc);
     if (!file)
     {
         return false;
@@ -117,10 +122,24 @@ bool BinaryStorage::save(const string& fileName, const Collection& collection)
         }
     }
 
-    return static_cast<bool>(file);
+    file.flush();
+    if (!file)
+    {
+        return false;
+    }
+    file.close();
+    if (!file)
+    {
+        return false;
+    }
+
+    return MoveFileExW(
+        temporaryFile.c_str(),
+        fileName.c_str(),
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 
-bool BinaryStorage::load(const string& fileName, Collection& collection)
+bool BinaryStorage::load(const filesystem::path& fileName, Collection& collection)
 {
     ifstream file(fileName, ios::binary);
     if (!file)
@@ -165,6 +184,7 @@ bool BinaryStorage::load(const string& fileName, Collection& collection)
     Collection loaded;
     loaded.setSteamProfile(steamId, steamName);
     loaded.setNextId(nextId);
+    int maximumGameId = 0;
 
     for (uint32_t i = 0; i < gameCount; ++i)
     {
@@ -182,9 +202,21 @@ bool BinaryStorage::load(const string& fileName, Collection& collection)
             file.read(reinterpret_cast<char*>(&installed), sizeof(installed));
         }
 
-        if (!file || installed > 1)
+        if (!file || installed > 1 || id < 1 || rating < 0 || rating > 10)
         {
             return false;
+        }
+
+        for (const Game& existingGame : loaded.getGames())
+        {
+            if (existingGame.getId() == id)
+            {
+                return false;
+            }
+        }
+        if (id > maximumGameId)
+        {
+            maximumGameId = id;
         }
 
         Game game(id, appId, "");
@@ -237,6 +269,11 @@ bool BinaryStorage::load(const string& fileName, Collection& collection)
 
         game.setAchievements(achievements);
         loaded.getGames().push_back(game);
+    }
+
+    if (nextId <= maximumGameId)
+    {
+        return false;
     }
 
     collection = loaded;

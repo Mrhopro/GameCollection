@@ -3,6 +3,7 @@
 #include "SteamOpenId.h"
 #include <nlohmann/json.hpp>
 #include <cstdlib>
+#include <cctype>
 
 using namespace std;
 using json = nlohmann::json;
@@ -22,13 +23,17 @@ SteamClient::SteamClient()
 
 string SteamClient::resolveSteamId(const string& input, string& message)
 {
-    if (input.size() == 17 &&
-        input.find_first_not_of("0123456789") == string::npos)
-    {
-        return input;
-    }
 
     string name = input;
+    while (!name.empty() && isspace(static_cast<unsigned char>(name.front())))
+    {
+        name.erase(name.begin());
+    }
+    while (!name.empty() && (isspace(static_cast<unsigned char>(name.back())) || name.back() == '/'))
+    {
+        name.pop_back();
+    }
+
     size_t slash = name.find_last_of('/');
     if (slash != string::npos)
     {
@@ -141,6 +146,7 @@ bool SteamClient::connectBySteamId(
 
 bool SteamClient::connectWithOpenId(
     const string& callbackQuery,
+    const string& expectedCallbackUrl,
     Collection& collection,
     string& message)
 {
@@ -148,7 +154,12 @@ bool SteamClient::connectWithOpenId(
     string steamId;
     string postData;
 
-    if (!SteamOpenId::parseResponse(callbackQuery, steamId, postData, message))
+    if (!SteamOpenId::parseResponse(
+            callbackQuery,
+            expectedCallbackUrl,
+            steamId,
+            postData,
+            message))
     {
         return false;
     }

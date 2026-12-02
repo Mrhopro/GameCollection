@@ -21,6 +21,7 @@ public:
         std::string& message);
     bool connectWithOpenId(
         const std::string& callbackQuery,
+        const std::string& expectedCallbackUrl,
         Collection& collection,
         std::string& message);
     bool importLibrary(Collection& collection, std::string& message);
