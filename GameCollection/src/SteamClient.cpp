@@ -32,7 +32,7 @@ string SteamClient::resolveSteamId(const string& input, string& message)
     while (!name.empty() && (isspace(static_cast<unsigned char>(name.back())) || name.back() == '/'))
     {
         name.pop_back();
-    }
+    } // https://steamcommunity.com/profiles/76561199231911456/
 
     size_t slash = name.find_last_of('/');
     if (slash != string::npos)
@@ -126,7 +126,7 @@ bool SteamClient::connectBySteamId(
         return false;
     }
 
-    json data = json::parse(response, nullptr, false);
+	json data = json::parse(response, nullptr, false); // = { "response": { "players": [ { "steamid": "76561198000000000", "personaname": "ExampleUser" } ] } } 
     if (data.is_discarded() ||
         !data.contains("response") ||
         !data["response"].contains("players") ||
